@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vendor Alert Settings</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">Vendor portal</p>
+        <h1>Notification settings</h1>
+        <p>Fine-tune which active solicitations are relevant to your business.</p>
+      </header>
+
+      <section class="panel" aria-labelledby="rules-heading">
+        <h2 id="rules-heading">Alert rules</h2>
+        <label for="vendor-id">Vendor ID</label>
+        <input id="vendor-id" value="demo-vendor" autocomplete="off" />
+
+        <label for="include-input">Include keywords</label>
+        <div id="include-tags" class="tag-input" data-name="includeKeywords">
+          <div class="chips" aria-live="polite"></div>
+          <input id="include-input" placeholder="Type a keyword and press Enter" />
+        </div>
+
+        <label for="exclude-input">Exclude keywords</label>
+        <div id="exclude-tags" class="tag-input" data-name="excludeKeywords">
+          <div class="chips" aria-live="polite"></div>
+          <input id="exclude-input" placeholder="Type a keyword and press Enter" />
+        </div>
+
+        <div class="budget-row">
+          <div>
+            <label for="min-budget">Minimum estimated budget</label>
+            <input id="min-budget" type="number" min="0" step="0.01" placeholder="No minimum" />
+          </div>
+          <div>
+            <label for="max-budget">Maximum estimated budget</label>
+            <input id="max-budget" type="number" min="0" step="0.01" placeholder="No maximum" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="save-rules" class="secondary">Save alert rules</button>
+          <button id="preview-rules">Test My Alert Rules Against Active Bids</button>
+        </div>
+        <p id="status" role="status"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="upload-heading">
+        <h2 id="upload-heading">Index a solicitation document</h2>
+        <p>PDF, DOCX, and TXT files are extracted in the background for matching.</p>
+        <label for="solicitation-id">Solicitation ID</label>
+        <input id="solicitation-id" value="active-copy-service" />
+        <label for="document-file">Document</label>
+        <input id="document-file" type="file" accept=".pdf,.docx,.txt" />
+        <button id="upload-document" class="secondary">Upload document</button>
+        <p id="upload-status" role="status"></p>
+      </section>
+
+      <section id="results" class="results" aria-live="polite"></section>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
