@@ -224,10 +224,73 @@ export interface AgencySolicitation {
   status: SolicitationStatus | "DRAFT";
   submissionDeadline: string | null;
   updatedAt: string;
+  sealedCount: number;
+  openedAt: string | null;
 }
 
 export interface PlanHolderAccessResponse {
   planHolderCount: number;
-  /** Signed download URL; null until object storage lands. */
+  /** Download URL when the file is in storage; null for records without a stored file. */
   url: string | null;
+}
+
+/* ---------- Sealed bids ---------- */
+
+export interface ServerTime {
+  epochMs: number;
+}
+
+export interface SealedFile {
+  id: string;
+  name: string;
+  sizeBytes: number;
+  /** SHA-256 of the file as the vendor uploaded it, hex. The receipt fingerprint. */
+  sha256: string;
+  sealedAt: string;
+}
+
+/** The signed-in vendor's own bid on one solicitation. */
+export interface VendorBidState {
+  status: "NONE" | "RECEIVED" | "WITHDRAWN" | "OPENED";
+  receipt: string | null;
+  submittedAt: string | null;
+  files: SealedFile[];
+  /** True while the deadline hasn't passed: files can be added, removed, or the bid withdrawn. */
+  canModify: boolean;
+  maxFiles: number;
+  maxFileBytes: number;
+}
+
+export interface OpenedBid {
+  submissionId: string;
+  vendor: string;
+  classifications: BusinessClassification[];
+  receipt: string;
+  submittedAt: string;
+  files: SealedFile[];
+  bidAmount: number | null;
+  responsive: boolean | null;
+}
+
+export interface BidOpeningView {
+  id: string;
+  number: string;
+  title: string;
+  status: SolicitationStatus | "DRAFT";
+  submissionDeadline: string | null;
+  sealedCount: number;
+  openedAt: string | null;
+  openedBy: string | null;
+  tabulationPublishedAt: string | null;
+  /** Null until the official opening: before it, only the count is known. */
+  bids: OpenedBid[] | null;
+}
+
+export interface TabulationRequest {
+  entries: {
+    submissionId: string;
+    bidAmount: number | null;
+    responsive: boolean;
+  }[];
+  publish: boolean;
 }

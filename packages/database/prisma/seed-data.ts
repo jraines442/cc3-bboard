@@ -313,6 +313,9 @@ export async function seedDemo(
         preBidMandatory: seed.preBid?.mandatory ?? false,
         awardedAt: awardRow ? at(seed.deadlineInMs + 14 * DAY) : null,
         awardAmount: awardRow?.amount ?? null,
+        openedAt: opened ? openedAt : null,
+        openedById: opened ? authorId : null,
+        tabulationPublishedAt: opened && seed.tabulation ? openedAt : null,
         commodityCodes: {
           create: seed.codes.map((c) => ({
             commodityCodeId: must(codeIds.get(c.code), c.code),

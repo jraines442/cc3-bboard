@@ -10,6 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1196.0",
+    "@aws-sdk/lib-storage": "^3.1196.0",
     "@cc3-bboard/contracts": "*",
     "@cc3-bboard/database": "*",
     "@node-rs/argon2": "^2.2.2",

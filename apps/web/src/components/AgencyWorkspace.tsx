@@ -94,13 +94,22 @@ export function AgencyWorkspace({ agencyName }: { agencyName: string }) {
                 >
                   Publish
                 </button>
+              ) : s.status === "CLOSED" && !s.openedAt ? (
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  onClick={() => navigate(`/buyer/s/${s.id}`)}
+                >
+                  <Icon name="unlock" size={14} /> Open {s.sealedCount}{" "}
+                  {s.sealedCount === 1 ? "bid" : "bids"}
+                </button>
               ) : (
                 <button
                   type="button"
                   className="btn btn--ghost btn--sm"
-                  onClick={() => navigate(`/s/${s.id}`)}
+                  onClick={() => navigate(`/buyer/s/${s.id}`)}
                 >
-                  View
+                  {s.openedAt ? "Bid tab" : `${s.sealedCount} sealed`}
                 </button>
               )}
             </li>

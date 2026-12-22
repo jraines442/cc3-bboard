@@ -387,10 +387,10 @@ export const seeds: Seed[] = [
   },
   {
     id: "sol-2026-030",
-    number: "LTA-2026-030",
+    number: "HP-FAC-2026-030",
     title: "Facility HVAC Preventive Maintenance",
     summary:
-      "Three-year preventive maintenance for HVAC systems at the bus garage, admin building and four transit centers.",
+      "Three-year preventive maintenance for HVAC systems at City Hall, the public works yard and four fire stations.",
     description:
       "Sealed bids have closed and are awaiting the official opening.",
     scope: [
@@ -401,7 +401,7 @@ export const seeds: Seed[] = [
     type: "ITB",
     status: "CLOSED",
     department: "Facilities",
-    agency: lakeshore,
+    agency: harbor,
     codes: [codes.hvac],
     budget: 640_000,
     publishedDaysAgo: 35,

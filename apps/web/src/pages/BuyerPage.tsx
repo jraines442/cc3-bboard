@@ -44,7 +44,10 @@ function BuyerDashboard() {
 
   if (list.status === "error")
     return <EmptyState title="Dashboard unavailable" />;
-  const items = list.data?.items ?? [];
+  // The public list spans every agency; this workspace shows only the caller's.
+  const items = (list.data?.items ?? []).filter(
+    (s) => s.agency.name === agencyName,
+  );
   const open = items.filter((s) => s.status === "OPEN");
   const awaiting = items.filter((s) => s.status === "CLOSED");
   const sealed = open.reduce((n, s) => n + s.sealedSubmissionCount, 0);
@@ -91,9 +94,9 @@ function BuyerDashboard() {
           <button
             type="button"
             className="btn btn--primary"
-            onClick={() => navigate(`/s/${s.id}`)}
+            onClick={() => navigate(`/buyer/s/${s.id}`)}
           >
-            Review
+            Open bids
           </button>
         </div>
       ))}
@@ -102,7 +105,7 @@ function BuyerDashboard() {
 
       <section className="panel">
         <div className="panel__head">
-          <h2>Deadline radar · all agencies</h2>
+          <h2>Deadline radar</h2>
           <span className="muted">Next {RADAR_DAYS} days</span>
         </div>
         <Radar items={open} now={now} />

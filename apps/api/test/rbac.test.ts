@@ -30,7 +30,8 @@ describe("role-based access", () => {
     const vendor = await signIn(ACCOUNTS.vendor);
     const portal = await vendor.get("/api/vendor/portal");
     expect(portal.status).toBe(200);
-    expect(portal.body.bids.length).toBe(2);
+    // Two seeded bids; the sealing suite may add more.
+    expect(portal.body.bids.length).toBeGreaterThanOrEqual(2);
     expect(portal.body.matches.length).toBeGreaterThan(0);
   });
 
