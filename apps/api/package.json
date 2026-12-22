@@ -2,12 +2,14 @@
   "name": "@cc3-bboard/api",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@cc3-bboard/contracts": "*",
     "@cc3-bboard/database": "*",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
