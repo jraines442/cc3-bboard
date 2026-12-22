@@ -93,7 +93,7 @@ Public procurement runs on public money, but the portals that publish it are oft
 **Demo mode (no database needed): about 30 seconds**
 
 ```bash
-git clone <your-fork-url> public-bid-board && cd public-bid-board
+git clone https://github.com/jraines442/cc3-bboard.git && cd cc3-bboard
 npm install
 npm run dev
 ```
