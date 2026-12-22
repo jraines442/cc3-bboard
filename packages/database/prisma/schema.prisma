@@ -1,0 +1,273 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrganizationType {
+  AGENCY
+  VENDOR
+}
+
+enum MembershipRole {
+  AGENCY_ADMIN
+  BUYER
+  VENDOR
+}
+
+enum SolicitationType {
+  RFP
+  RFQ
+  ITB
+  RFI
+}
+
+enum SolicitationStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  PENDING_AWARD
+  AWARDED
+  CANCELED
+}
+
+enum DocumentVisibility {
+  PUBLIC
+  RESTRICTED
+  SEALED
+}
+
+enum QuestionStatus {
+  SUBMITTED
+  ANSWERED
+  PUBLISHED
+  WITHDRAWN
+}
+
+enum SubmissionStatus {
+  RECEIVED
+  WITHDRAWN
+  OPENED
+}
+
+model User {
+  id                 String                 @id @default(cuid())
+  email              String                 @unique
+  name               String
+  passwordHash       String
+  emailVerifiedAt    DateTime?              @db.Timestamptz(6)
+  disabledAt         DateTime?              @db.Timestamptz(6)
+  createdAt          DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime               @updatedAt @db.Timestamptz(6)
+  memberships        OrganizationMembership[]
+  authoredSolicitations Solicitation[]       @relation("SolicitationAuthor")
+  uploadedDocuments  Document[]             @relation("DocumentUploader")
+  askedQuestions     Question[]             @relation("QuestionAsker")
+  answeredQuestions  Question[]             @relation("QuestionAnswerer")
+  submissions        Submission[]           @relation("SubmissionSubmitter")
+  auditLogs          AuditLog[]             @relation("AuditActor")
+}
+
+model Organization {
+  id                  String                      @id @default(cuid())
+  type                OrganizationType
+  name                String
+  slug                String                      @unique
+  legalName           String?
+  taxId               String?
+  uei                 String?
+  addressLine1        String?
+  addressLine2        String?
+  city                String?
+  region              String?
+  postalCode          String?
+  country             String                      @default("US")
+  phone               String?
+  website             String?
+  createdAt           DateTime                    @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime                    @updatedAt @db.Timestamptz(6)
+  memberships         OrganizationMembership[]
+  solicitations       Solicitation[]               @relation("SolicitationAgency")
+  commodityCodes      OrganizationCommodityCode[]
+  submissions         Submission[]
+  auditLogs           AuditLog[]
+
+  @@index([type, name])
+}
+
+model OrganizationMembership {
+  id             String         @id @default(cuid())
+  userId         String
+  organizationId String
+  role           MembershipRole
+  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId, role])
+}
+
+model CommodityCode {
+  id                String                      @id @default(cuid())
+  scheme            String
+  code              String
+  title             String
+  description       String?
+  solicitationLinks SolicitationCommodityCode[]
+  organizationLinks OrganizationCommodityCode[]
+
+  @@unique([scheme, code])
+  @@index([title])
+}
+
+model OrganizationCommodityCode {
+  organizationId String
+  commodityCodeId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  commodityCode  CommodityCode @relation(fields: [commodityCodeId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, commodityCodeId])
+  @@index([commodityCodeId])
+}
+
+model Solicitation {
+  id                   String                      @id @default(cuid())
+  agencyId             String
+  authorId             String
+  number               String
+  title                String
+  description          String                      @db.Text
+  type                 SolicitationType
+  status               SolicitationStatus         @default(DRAFT)
+  department           String?
+  estimatedBudget      Decimal?                    @db.Decimal(14, 2)
+  publishAt            DateTime?                   @db.Timestamptz(6)
+  questionDeadline     DateTime?                   @db.Timestamptz(6)
+  submissionDeadline   DateTime?                   @db.Timestamptz(6)
+  preBidAt             DateTime?                   @db.Timestamptz(6)
+  preBidDetails        String?                     @db.Text
+  publishedAt          DateTime?                   @db.Timestamptz(6)
+  awardedAt            DateTime?                   @db.Timestamptz(6)
+  createdAt            DateTime                    @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime                    @updatedAt @db.Timestamptz(6)
+  agency               Organization                @relation("SolicitationAgency", fields: [agencyId], references: [id], onDelete: Restrict)
+  author               User                        @relation("SolicitationAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  commodityCodes       SolicitationCommodityCode[]
+  documents            Document[]
+  addenda              Addendum[]
+  questions            Question[]
+  submissions          Submission[]
+
+  @@unique([agencyId, number])
+  @@index([status, submissionDeadline])
+  @@index([type, status])
+  @@index([publishedAt])
+}
+
+model SolicitationCommodityCode {
+  solicitationId String
+  commodityCodeId String
+  solicitation   Solicitation  @relation(fields: [solicitationId], references: [id], onDelete: Cascade)
+  commodityCode  CommodityCode @relation(fields: [commodityCodeId], references: [id], onDelete: Restrict)
+
+  @@id([solicitationId, commodityCodeId])
+  @@index([commodityCodeId])
+}
+
+model Document {
+  id             String             @id @default(cuid())
+  solicitationId String?
+  addendumId     String?
+  submissionId   String?
+  uploaderId     String
+  originalName   String
+  objectKey      String             @unique
+  contentType    String
+  sizeBytes      BigInt
+  checksum       String?
+  visibility     DocumentVisibility @default(PUBLIC)
+  createdAt      DateTime           @default(now()) @db.Timestamptz(6)
+  solicitation   Solicitation?      @relation(fields: [solicitationId], references: [id], onDelete: Cascade)
+  addendum       Addendum?          @relation(fields: [addendumId], references: [id], onDelete: Cascade)
+  submission     Submission?        @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  uploader       User               @relation("DocumentUploader", fields: [uploaderId], references: [id], onDelete: Restrict)
+
+  @@index([solicitationId])
+  @@index([addendumId])
+  @@index([submissionId])
+}
+
+model Addendum {
+  id             String       @id @default(cuid())
+  solicitationId String
+  version        Int
+  title          String
+  body           String?      @db.Text
+  publishedAt    DateTime?    @db.Timestamptz(6)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  solicitation   Solicitation @relation(fields: [solicitationId], references: [id], onDelete: Cascade)
+  documents      Document[]
+
+  @@unique([solicitationId, version])
+  @@index([publishedAt])
+}
+
+model Question {
+  id                String         @id @default(cuid())
+  solicitationId    String
+  askerId           String
+  answererId        String?
+  question          String         @db.Text
+  answer            String?        @db.Text
+  status            QuestionStatus @default(SUBMITTED)
+  submittedAt       DateTime       @default(now()) @db.Timestamptz(6)
+  answeredAt        DateTime?      @db.Timestamptz(6)
+  publishedAt       DateTime?      @db.Timestamptz(6)
+  solicitation      Solicitation   @relation(fields: [solicitationId], references: [id], onDelete: Cascade)
+  asker             User           @relation("QuestionAsker", fields: [askerId], references: [id], onDelete: Restrict)
+  answerer          User?          @relation("QuestionAnswerer", fields: [answererId], references: [id], onDelete: SetNull)
+
+  @@index([solicitationId, status])
+  @@index([submittedAt])
+}
+
+model Submission {
+  id               String           @id @default(cuid())
+  solicitationId   String
+  vendorId         String
+  submitterId      String
+  status           SubmissionStatus @default(RECEIVED)
+  submittedAt      DateTime         @default(now()) @db.Timestamptz(6)
+  withdrawnAt      DateTime?        @db.Timestamptz(6)
+  openedAt         DateTime?        @db.Timestamptz(6)
+  solicitation     Solicitation     @relation(fields: [solicitationId], references: [id], onDelete: Restrict)
+  vendor           Organization     @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  submitter        User             @relation("SubmissionSubmitter", fields: [submitterId], references: [id], onDelete: Restrict)
+  documents        Document[]
+
+  @@unique([solicitationId, vendorId])
+  @@index([solicitationId, submittedAt])
+  @@index([vendorId])
+}
+
+model AuditLog {
+  id             String        @id @default(cuid())
+  organizationId String?
+  actorId        String?
+  action         String
+  entityType     String
+  entityId       String
+  ipAddress      String?
+  metadata       Json?
+  occurredAt     DateTime      @default(now()) @db.Timestamptz(6)
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  actor          User?         @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, occurredAt])
+  @@index([entityType, entityId, occurredAt])
+  @@index([actorId, occurredAt])
+}
