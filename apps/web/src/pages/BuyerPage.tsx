@@ -1,3 +1,5 @@
+import { AgencyWorkspace } from "../components/AgencyWorkspace";
+import { Gate } from "../components/Gate";
 import type {
   SolicitationStatus,
   SolicitationSummary,
@@ -7,6 +9,7 @@ import { DeadlinePill, EmptyState, StatusBadge } from "../components/ui";
 import { api, useApi } from "../lib/api";
 import { countdown, money, shortDate, timeAgo } from "../lib/format";
 import { navigate, useNow } from "../lib/hooks";
+import { membershipFor, useSession } from "../lib/session";
 
 const DAY = 86_400_000;
 const RADAR_DAYS = 30;
@@ -19,6 +22,22 @@ const COLUMNS: { status: SolicitationStatus; title: string }[] = [
 ];
 
 export function BuyerPage() {
+  return (
+    <Gate
+      roles={["BUYER", "AGENCY_ADMIN"]}
+      title="Agency workspace"
+      description="Sign in with an agency buyer account to draft, publish and manage solicitations."
+    >
+      <BuyerDashboard />
+    </Gate>
+  );
+}
+
+function BuyerDashboard() {
+  const { user } = useSession();
+  const agencyName =
+    membershipFor(user, "BUYER", "AGENCY_ADMIN")?.organizationName ??
+    "Your agency";
   const list = useApi((signal) => api.solicitations({}, signal), "buyer-all");
   const activity = useApi((signal) => api.activity(signal), "activity");
   const now = useNow();
@@ -34,7 +53,7 @@ export function BuyerPage() {
   return (
     <div className="page">
       <header className="page__head">
-        <p className="eyebrow">Agency workspace · City of Harbor Point</p>
+        <p className="eyebrow">Agency workspace · {agencyName}</p>
         <h1>Procurement command center</h1>
         <p className="muted">
           Everything closing, everything sealed, everything that needs a
@@ -79,9 +98,11 @@ export function BuyerPage() {
         </div>
       ))}
 
+      <AgencyWorkspace agencyName={agencyName} />
+
       <section className="panel">
         <div className="panel__head">
-          <h2>Deadline radar</h2>
+          <h2>Deadline radar · all agencies</h2>
           <span className="muted">Next {RADAR_DAYS} days</span>
         </div>
         <Radar items={open} now={now} />

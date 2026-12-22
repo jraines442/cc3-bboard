@@ -1,7 +1,8 @@
 import type { SolicitationDetail, TimelineEvent } from "@cc3-bboard/contracts";
 import { Icon } from "../components/Icon";
 import { BigCountdown, EmptyState, StatusBadge } from "../components/ui";
-import { api, useApi } from "../lib/api";
+import { useState } from "react";
+import { ApiRequestError, api, useApi } from "../lib/api";
 import {
   longDateTime,
   money,
@@ -10,7 +11,8 @@ import {
   timeAgo,
   typeLabel,
 } from "../lib/format";
-import { navigate, useFollowing, useNow } from "../lib/hooks";
+import { loginHref, useFollow } from "../lib/follow";
+import { navigate, useNow } from "../lib/hooks";
 import { useToast } from "../lib/toast";
 
 export function SolicitationPage({ id }: { id: string }) {
@@ -58,8 +60,30 @@ function BackLink() {
 function Detail({ s }: { s: SolicitationDetail }) {
   const now = useNow();
   const toast = useToast();
-  const [following, toggleFollow] = useFollowing();
-  const isFollowing = following.has(s.id);
+  const { isFollowing, toggle } = useFollow(s.id, s.number);
+  const [planHolders, setPlanHolders] = useState(s.planHolderCount);
+
+  const download = (documentId: string) => {
+    api
+      .accessDocument(s.id, documentId)
+      .then((result) => {
+        setPlanHolders(result.planHolderCount);
+        toast(
+          result.url
+            ? "Download starting."
+            : `You're a plan holder on ${s.number}. File downloads arrive with document storage.`,
+        );
+        if (result.url) window.location.assign(result.url);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof ApiRequestError && error.status === 401) {
+          toast("Sign in with a vendor account to download bid documents.");
+          navigate(loginHref());
+        } else {
+          toast(error instanceof Error ? error.message : "Download failed.");
+        }
+      });
+  };
   const deadlinePassed = Date.parse(s.submissionDeadline) <= now;
 
   return (
@@ -87,14 +111,7 @@ function Detail({ s }: { s: SolicitationDetail }) {
             type="button"
             className={`btn ${isFollowing ? "btn--ghost" : "btn--primary"}`}
             aria-pressed={isFollowing}
-            onClick={() => {
-              const on = toggleFollow(s.id);
-              toast(
-                on
-                  ? "Following — addenda and Q&A answers will notify you."
-                  : "Unfollowed.",
-              );
-            }}
+            onClick={toggle}
           >
             <Icon name={isFollowing ? "bellOn" : "bell"} size={16} />
             {isFollowing ? "Following" : "Follow this bid"}
@@ -166,11 +183,7 @@ function Detail({ s }: { s: SolicitationDetail }) {
                     type="button"
                     className="iconbtn"
                     aria-label={`Download ${d.name}`}
-                    onClick={() =>
-                      toast(
-                        `Download logged — you're now a plan holder on ${s.number}.`,
-                      )
-                    }
+                    onClick={() => download(d.id)}
                   >
                     <Icon name="download" size={16} />
                   </button>
@@ -250,7 +263,7 @@ function Detail({ s }: { s: SolicitationDetail }) {
               </div>
               <div>
                 <dt>Plan holders</dt>
-                <dd>{s.planHolderCount} vendors</dd>
+                <dd>{planHolders} vendors</dd>
               </div>
               {s.questionDeadline && (
                 <div>

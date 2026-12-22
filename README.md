@@ -81,39 +81,49 @@ Public procurement runs on public money, but the portals that publish it are oft
 - 🌗 **Light and dark themes** that follow your OS, remembered per device, with no flash on load
 - 🎞️ **View Transitions** so pages morph instead of blink, and everything calms down under `prefers-reduced-motion`
 - ♿ **Built toward WCAG 2.1 AA:** skip link, visible focus rings, real buttons and landmarks, `aria-live` results, and status always shown with an icon and words
-- 🔔 **Follow any bid** in one click and get every addendum and Q&A answer (stored locally in demo mode)
+- 🔔 **Follow any bid** in one click and get every addendum and Q&A answer, saved to your account
 - 🧭 **Shareable URLs** for every filter, sort and solicitation
 - 💀 **Skeletons, not spinners.** Filters keep the previous results on screen while new ones load
+- 🔐 **Real accounts:** argon2 passwords, server-side sessions in httpOnly cookies, vendor / buyer / admin roles, and agency-scoped workspaces
+- 🧾 **Append-only audit log:** logins, document downloads and publishes are recorded with user, IP and UTC time, and Postgres triggers reject any update or delete
 - 📈 **Charts held to a validated dataviz palette:** single-hue bars, reserved status colors, and the table doubles as the chart's accessible view
 
 <br/>
 
 ## Quick start
 
-**Demo mode (no database needed): about 30 seconds**
+Needs Node 20+ and Docker (for Postgres). About two minutes:
 
 ```bash
 git clone https://github.com/jraines442/cc3-bboard.git && cd cc3-bboard
 npm install
+cp .env.example .env          # set SEED_DEMO_PASSWORD (12+ characters)
+docker compose up -d postgres redis
+npm run db:generate && npm run db:deploy && npm run db:seed
 npm run dev
 ```
 
-Open **<http://localhost:5173>**. The API serves a realistic, fictional dataset of four agencies and thirteen solicitations from memory, with every date relative to server start, so countdowns are always live.
+Open **<http://localhost:8173>**. The seed loads a realistic, fictional dataset (four agencies, 48 vendors, thirteen solicitations with documents, addenda, Q&A, plan holders and bid tabs), with every date relative to seed time so countdowns are live.
 
-**Full stack (Postgres, Redis, MinIO) with Docker**
+**Demo accounts** (password is your `SEED_DEMO_PASSWORD`):
 
-```bash
-cp .env.example .env
-docker compose up --build
-```
+| Account                      | Role         | Sees                                                     |
+| :--------------------------- | :----------- | :------------------------------------------------------- |
+| `vendor@bluewater.example`   | Vendor       | Vendor portal, follows, document downloads (plan holder) |
+| `buyer@harbor-point.example` | Buyer        | City of Harbor Point workspace: draft and publish        |
+| `admin@harbor-point.example` | Agency admin | Same workspace with admin rights                         |
 
-| Service       | URL                            |
-| :------------ | :----------------------------- |
-| Web app       | <http://localhost:5173>        |
-| API health    | <http://localhost:3000/health> |
-| MinIO console | <http://localhost:9001>        |
+Vendors can also register themselves from the sign-in page.
 
-Ports come from `.env` (`API_PORT`, `WEB_PORT`). Nothing is hardcoded across files.
+| Service    | URL                            |
+| :--------- | :----------------------------- |
+| Web app    | <http://localhost:8173>        |
+| API health | <http://localhost:3000/health> |
+| Postgres   | `localhost:15432`              |
+
+Ports come from `.env` (`API_PORT`, `WEB_PORT`, `POSTGRES_PORT`). Nothing is hardcoded across files. Postgres listens on 15432 so it never collides with a local Postgres on 5432, and the web app uses 8173 because Windows often reserves ports around 5173.
+
+> The `minio/minio` image is no longer published on Docker Hub, so `docker compose up` for the full stack needs an S3-compatible replacement. That lands with document storage in the sealed-bid release.
 
 <br/>
 
@@ -141,23 +151,30 @@ flowchart LR
   A --> M
 ```
 
-| Path                      | What lives there                                                                                            |
-| :------------------------ | :---------------------------------------------------------------------------------------------------------- |
-| `apps/web`                | React UI: bid board, solicitation detail, buyer dashboard, vendor portal, command palette                   |
-| `apps/api`                | Express API with Zod-validated queries; demo dataset in `src/demo/seed.ts`                                  |
-| `packages/contracts`      | Type-only API contracts shared by web and API, one source of truth for the wire format                      |
-| `packages/database`       | Prisma schema: users, orgs, solicitations, commodity codes, documents, addenda, Q&A, submissions, audit log |
-| `scripts/record-demo.mjs` | Drives a real browser through the app and encodes the README GIF                                            |
+| Path                      | What lives there                                                                                              |
+| :------------------------ | :------------------------------------------------------------------------------------------------------------ |
+| `apps/web`                | React UI: bid board, solicitation detail, buyer dashboard, vendor portal, command palette                     |
+| `apps/api`                | Express API: Zod validation, sessions and RBAC, rate limiting, audit log; Vitest + Supertest suite in `test/` |
+| `packages/contracts`      | Type-only API contracts shared by web and API, one source of truth for the wire format                        |
+| `packages/database`       | Prisma schema, migrations (with the audit-log immutability triggers) and the demo seed                        |
+| `scripts/record-demo.mjs` | Drives a real browser through the app and encodes the README GIF                                              |
 
-**API (demo mode)**
+**API**
 
-| Endpoint                                                          | Returns                                                           |
-| :---------------------------------------------------------------- | :---------------------------------------------------------------- |
-| `GET /api/solicitations?q=&status=&type=&department=&code=&sort=` | Filtered list plus facet counts                                   |
-| `GET /api/solicitations/:id`                                      | Full detail: scope, timeline, documents, addenda, Q&A, tabulation |
-| `GET /api/stats`                                                  | Open count, open value, awarded value, vendors                    |
-| `GET /api/activity`                                               | Recent public activity feed                                       |
-| `GET /api/vendor/portal`                                          | Demo vendor profile, commodity-code matches and sealed bids       |
+| Endpoint                                                            | Access       | Returns                                                           |
+| :------------------------------------------------------------------ | :----------- | :---------------------------------------------------------------- |
+| `GET /api/solicitations?q=&status=&type=&department=&code=&sort=`   | Public       | Filtered list plus facet counts                                   |
+| `GET /api/solicitations/:id`                                        | Public       | Full detail: scope, timeline, documents, addenda, Q&A, tabulation |
+| `GET /api/stats` · `/api/activity` · `/api/commodity-codes`         | Public       | Board totals, public activity feed, code list                     |
+| `GET /api/auth/me` · `POST /api/auth/login` · `register` · `logout` | Public       | Session user; sign in, vendor sign-up, sign out                   |
+| `POST /api/solicitations/:id/documents/:documentId/access`          | Vendor       | Records the vendor as a plan holder (audited)                     |
+| `GET /api/vendor/portal`                                            | Vendor       | Profile, commodity-code matches and bid receipts                  |
+| `GET /api/me/follows`                                               | Signed in    | IDs of the solicitations you follow                               |
+| `PUT` / `DELETE /api/solicitations/:id/follow`                      | Signed in    | Follow or unfollow                                                |
+| `GET` / `POST /api/agency/solicitations`                            | Buyer, admin | Your agency's solicitations; create a draft                       |
+| `POST /api/agency/solicitations/:id/publish`                        | Buyer, admin | Publish a draft to the public board (audited)                     |
+
+Non-GET requests must come from `WEB_ORIGIN`, and sign-in and registration have their own stricter rate limit.
 
 <br/>
 
@@ -169,7 +186,11 @@ flowchart LR
 | `npm run build`                       | Production build of both apps                                                                                          |
 | `npm run lint` / `lint:fix`           | ESLint: strict typescript-eslint, React hooks, fast-refresh rules                                                      |
 | `npm run format` / `format:check`     | Prettier                                                                                                               |
-| `npm run typecheck`                   | `tsc` across both apps from a shared strict base config                                                                |
+| `npm run typecheck`                   | `tsc` across both apps and the database package from a shared strict base config                                       |
+| `npm test`                            | API tests against a throwaway `<db>_test` database that is dropped, migrated and seeded on every run                   |
+| `npm run db:migrate` / `db:deploy`    | Create a migration in development / apply pending migrations                                                           |
+| `npm run db:seed` / `db:reset`        | Load the demo dataset / drop everything and re-seed (destructive)                                                      |
+| `npm run db:studio`                   | Prisma Studio                                                                                                          |
 | `npm run demo:gif`                    | Re-records `docs/demo.gif` (add `-- --shots` for PNG stills). Needs `npm run dev` running and Edge or Chrome installed |
 | `npm run db:validate` / `db:generate` | Prisma schema check and client generation                                                                              |
 
@@ -177,15 +198,14 @@ flowchart LR
 
 ## Roadmap
 
-Honest status: **the experience is real; the persistence and security layer is next.** Demo mode serves fictional data from memory, and following a bid and sealing a bid are browser-only until Phase 2.
+Honest status: **accounts, roles, the database and the audit trail are real; sealed bids are next.** Sealing a bid in the vendor portal is still browser-only, and document downloads record plan holders but don't serve files yet.
 
 - [x] **Phase 1:** workspaces, Docker stack, normalized Prisma schema
 - [x] **Phase 3 preview:** public bid board, solicitation detail, buyer dashboard, vendor portal, command palette, theming
-- [ ] **Phase 2:** Prisma-backed REST API, auth and RBAC, rate limiting, MinIO signed URLs
-- [ ] **Sealed-bid engine:** server-enforced cutoffs, locked downloads until an audited official opening
+- [x] **Phase 2 foundation:** Prisma migrations and seed, Postgres-backed API, auth with server sessions, RBAC, rate limiting, append-only audit log, API test suite
+- [ ] **Sealed-bid engine:** server-enforced cutoffs, S3 signed uploads, locked downloads until an audited official opening
 - [ ] **Alerts:** BullMQ commodity-code matching, with instant and daily-digest email
-- [ ] **Immutable audit log:** user, IP and UTC timestamp on every critical state change
-- [ ] **Seed script** for Postgres with the same municipal dataset
+- [ ] **Buyer authoring:** commodity codes, documents, addenda and Q&A answers from the workspace
 
 <br/>
 

@@ -17,8 +17,9 @@ import {
   windowElapsed,
   type Urgency,
 } from "../lib/format";
-import { navigate, useFollowing, useNow } from "../lib/hooks";
-import { ToastContext, useToast, type ToastFn } from "../lib/toast";
+import { useFollow } from "../lib/follow";
+import { navigate, useNow } from "../lib/hooks";
+import { ToastContext, type ToastFn } from "../lib/toast";
 import { Icon, type IconName } from "./Icon";
 
 /* ---------- Status & urgency ---------- */
@@ -105,12 +106,10 @@ export function SolicitationCard({
   index?: number;
 }) {
   const now = useNow();
-  const [following, toggleFollow] = useFollowing();
-  const toast = useToast();
+  const { isFollowing, toggle } = useFollow(item.id, item.number);
   const isOpen = item.status === "OPEN";
   const elapsed = windowElapsed(item.publishedAt, item.submissionDeadline, now);
   const urgency = countdown(item.submissionDeadline, now).urgency;
-  const isFollowing = following.has(item.id);
 
   return (
     <article
@@ -132,14 +131,7 @@ export function SolicitationCard({
               ? `Stop following ${item.title}`
               : `Follow ${item.title}`
           }
-          onClick={() => {
-            const on = toggleFollow(item.id);
-            toast(
-              on
-                ? `Following ${item.number} — you'll get every addendum.`
-                : `Unfollowed ${item.number}.`,
-            );
-          }}
+          onClick={toggle}
         >
           <Icon name={isFollowing ? "bellOn" : "bell"} size={16} />
         </button>
