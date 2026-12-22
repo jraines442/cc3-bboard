@@ -2,12 +2,14 @@
   "name": "@cc3-bboard/web",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build"
   },
   "dependencies": {
+    "@cc3-bboard/contracts": "*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

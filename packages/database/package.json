@@ -2,6 +2,7 @@
   "name": "@cc3-bboard/database",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "scripts": {
     "generate": "prisma generate",
     "validate": "prisma validate"
