@@ -21,7 +21,7 @@ const { GIFEncoder, applyPalette, quantize } = gifenc;
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BASE_URL =
-  process.env.DEMO_URL ?? `http://localhost:${process.env.WEB_PORT ?? 5173}`;
+  process.env.DEMO_URL ?? `http://localhost:${process.env.WEB_PORT ?? 8173}`;
 const CHANNEL = process.env.DEMO_BROWSER_CHANNEL ?? "msedge";
 const THEME = process.env.DEMO_THEME ?? "dark";
 const VIEWPORT = { width: 1280, height: 800 };

@@ -174,31 +174,3 @@ export function useCountUp(
   }, [target, durationMs, reduced]);
   return reduced ? (target ?? 0) : value;
 }
-
-/* ---------- Followed bids (local only until accounts exist) ---------- */
-
-const FOLLOW_KEY = "bidboard:following";
-const followListeners = new Set<() => void>();
-let followCache = localStorage.getItem(FOLLOW_KEY) ?? "[]";
-
-export function useFollowing(): [Set<string>, (id: string) => boolean] {
-  const raw = useSyncExternalStore(
-    (listener) => {
-      followListeners.add(listener);
-      return () => followListeners.delete(listener);
-    },
-    () => followCache,
-  );
-  const ids = new Set<string>(JSON.parse(raw) as string[]);
-  const toggle = (id: string) => {
-    const next = new Set(ids);
-    const nowFollowing = !next.has(id);
-    if (nowFollowing) next.add(id);
-    else next.delete(id);
-    followCache = JSON.stringify([...next]);
-    localStorage.setItem(FOLLOW_KEY, followCache);
-    followListeners.forEach((l) => l());
-    return nowFollowing;
-  };
-  return [ids, toggle];
-}

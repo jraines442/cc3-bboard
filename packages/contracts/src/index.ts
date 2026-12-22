@@ -154,3 +154,80 @@ export interface VendorPortalResponse {
   matches: SolicitationSummary[];
   bids: (VendorBid & { solicitation: SolicitationSummary })[];
 }
+
+/* ---------- Auth ---------- */
+
+export type MembershipRole = "AGENCY_ADMIN" | "BUYER" | "VENDOR";
+
+export interface AuthMembership {
+  organizationId: string;
+  organizationName: string;
+  organizationType: "AGENCY" | "VENDOR";
+  role: MembershipRole;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  memberships: AuthMembership[];
+}
+
+export interface MeResponse {
+  user: AuthUser | null;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface RegisterVendorRequest {
+  name: string;
+  email: string;
+  password: string;
+  organizationName: string;
+  classifications?: BusinessClassification[];
+}
+
+export interface ApiError {
+  error: string;
+  issues?: { path: (string | number)[]; message: string }[];
+}
+
+/* ---------- Following ---------- */
+
+export interface FollowsResponse {
+  solicitationIds: string[];
+}
+
+/* ---------- Agency (buyer) workflow ---------- */
+
+export interface CreateSolicitationRequest {
+  number: string;
+  title: string;
+  summary: string;
+  description: string;
+  scope: string[];
+  type: SolicitationType;
+  department: string;
+  estimatedBudget: number | null;
+  questionDeadline: string | null;
+  submissionDeadline: string;
+  commodityCodes: string[];
+}
+
+export interface AgencySolicitation {
+  id: string;
+  number: string;
+  title: string;
+  status: SolicitationStatus | "DRAFT";
+  submissionDeadline: string | null;
+  updatedAt: string;
+}
+
+export interface PlanHolderAccessResponse {
+  planHolderCount: number;
+  /** Signed download URL; null until object storage lands. */
+  url: string | null;
+}

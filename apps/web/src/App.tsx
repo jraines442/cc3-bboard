@@ -3,8 +3,11 @@ import { CommandPalette } from "./components/CommandPalette";
 import { Icon, type IconName } from "./components/Icon";
 import { ToastProvider } from "./components/ui";
 import { navigate, useHotkey, useRoute, useTheme } from "./lib/hooks";
+import { signOut, useSession } from "./lib/session";
+import { useToast } from "./lib/toast";
 import { BoardPage } from "./pages/BoardPage";
 import { BuyerPage } from "./pages/BuyerPage";
+import { LoginPage } from "./pages/LoginPage";
 import { SolicitationPage } from "./pages/SolicitationPage";
 import { VendorPage } from "./pages/VendorPage";
 
@@ -91,6 +94,7 @@ export function App() {
           >
             <Icon name={theme === "dark" ? "sun" : "moon"} />
           </button>
+          <AccountMenu />
         </div>
       </header>
 
@@ -99,6 +103,8 @@ export function App() {
           <SolicitationPage id={solicitationId} />
         ) : route.path === "/buyer" ? (
           <BuyerPage />
+        ) : route.path === "/login" ? (
+          <LoginPage route={route} />
         ) : route.path === "/vendor" ? (
           <VendorPage />
         ) : (
@@ -117,5 +123,57 @@ export function App() {
         <CommandPalette onClose={closePalette} onToggleTheme={toggleTheme} />
       )}
     </ToastProvider>
+  );
+}
+
+function AccountMenu() {
+  const { status, user } = useSession();
+  const toast = useToast();
+  if (status === "loading") return null;
+  if (!user) {
+    return (
+      <a
+        className="btn btn--primary btn--sm"
+        href="#/login"
+        onClick={(e) => {
+          e.preventDefault();
+          navigate("/login");
+        }}
+      >
+        Sign in
+      </a>
+    );
+  }
+  const membership = user.memberships[0];
+  const initials = user.name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+  return (
+    <div className="account">
+      <span className="account__avatar" aria-hidden="true">
+        {initials}
+      </span>
+      <span className="account__text">
+        <strong>{user.name}</strong>
+        <span className="muted small">{membership?.organizationName}</span>
+      </span>
+      <button
+        type="button"
+        className="iconbtn"
+        aria-label="Sign out"
+        title="Sign out"
+        onClick={() => {
+          void signOut().then(() => {
+            toast("Signed out.");
+            navigate("/");
+          });
+        }}
+      >
+        <Icon name="x" size={16} />
+      </button>
+    </div>
   );
 }

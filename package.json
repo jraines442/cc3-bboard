@@ -16,8 +16,14 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
-    "demo:gif": "node scripts/record-demo.mjs"
+    "typecheck": "tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit && tsc -p packages/database/tsconfig.json",
+    "demo:gif": "node scripts/record-demo.mjs",
+    "db:migrate": "npm run migrate --workspace @cc3-bboard/database",
+    "db:deploy": "npm run migrate:deploy --workspace @cc3-bboard/database",
+    "db:seed": "npm run seed --workspace @cc3-bboard/database",
+    "db:reset": "npm run reset --workspace @cc3-bboard/database",
+    "db:studio": "npm run studio --workspace @cc3-bboard/database",
+    "test": "npm run test --workspace @cc3-bboard/api"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

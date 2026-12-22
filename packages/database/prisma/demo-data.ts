@@ -1,25 +1,18 @@
 import type {
-  ActivityItem,
   Agency,
   BidTabulationRow,
   CommodityCode,
-  SolicitationDetail,
   SolicitationStatus,
   SolicitationType,
-  VendorBid,
-  VendorProfile,
 } from "@cc3-bboard/contracts";
 
 /**
- * Demo dataset. Every date is an offset from process start so countdowns,
- * "closing this week" and sealed-bid locks stay meaningful on any day.
- * All agencies and vendors are fictional.
+ * Fictional municipal demo dataset. Dates are offsets (ms) from the moment the
+ * seed runs, so deadlines and countdowns are meaningful whenever you reseed.
  */
 
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
-const boot = Date.now();
-const at = (offsetMs: number) => new Date(boot + offsetMs).toISOString();
+export const HOUR = 3_600_000;
+export const DAY = 24 * HOUR;
 
 export const agencies: Agency[] = [
   {
@@ -48,7 +41,7 @@ export const agencies: Agency[] = [
   },
 ];
 
-const codes = {
+export const codes = {
   paving: {
     scheme: "NIGP",
     code: "745-36",
@@ -87,7 +80,7 @@ const codes = {
 
 export const commodityCodes: CommodityCode[] = Object.values(codes);
 
-interface Seed {
+export interface Seed {
   id: string;
   number: string;
   title: string;
@@ -117,7 +110,7 @@ const [harbor, ridgeview, lakeshore, mesa] = agencies as [
   Agency,
 ];
 
-const seeds: Seed[] = [
+export const seeds: Seed[] = [
   {
     id: "sol-2026-041",
     number: "HP-PW-2026-041",
@@ -544,210 +537,5 @@ const seeds: Seed[] = [
     deadlineInMs: -40 * DAY,
     planHolders: 11,
     submissions: 0,
-  },
-];
-
-function documentsFor(seed: Seed): SolicitationDetail["documents"] {
-  const base: SolicitationDetail["documents"] = [
-    {
-      id: `${seed.id}-d1`,
-      name: `${seed.number} Solicitation.pdf`,
-      kind: "pdf",
-      sizeKb: 2_840,
-    },
-    {
-      id: `${seed.id}-d2`,
-      name: "Bid Form & Pricing Schedule.xlsx",
-      kind: "xlsx",
-      sizeKb: 96,
-    },
-    {
-      id: `${seed.id}-d3`,
-      name: "Sample Contract & Insurance Requirements.docx",
-      kind: "docx",
-      sizeKb: 212,
-    },
-  ];
-  if (seed.department === "Public Works" || seed.department === "Utilities") {
-    base.push({
-      id: `${seed.id}-d4`,
-      name: "Plan Set (100% Design).dwg",
-      kind: "dwg",
-      sizeKb: 48_300,
-    });
-  }
-  (seed.addenda ?? []).forEach((_, index) =>
-    base.push({
-      id: `${seed.id}-a${index + 1}`,
-      name: `Addendum ${index + 1}.pdf`,
-      kind: "pdf",
-      sizeKb: 340 + index * 57,
-      addendum: index + 1,
-    }),
-  );
-  return base;
-}
-
-function build(seed: Seed): SolicitationDetail {
-  const publishedAt = at(-seed.publishedDaysAgo * DAY);
-  const submissionDeadline = at(seed.deadlineInMs);
-  const questionDeadline = at(seed.deadlineInMs - 5 * DAY);
-  const addenda = (seed.addenda ?? []).map((a, index) => ({
-    number: index + 1,
-    issuedAt: at(-a.daysAgo * DAY),
-    summary: a.summary,
-  }));
-  const questions = (seed.questions ?? []).map((q, index) => ({
-    id: `${seed.id}-q${index + 1}`,
-    askedAt: at(-(seed.publishedDaysAgo - 1 - index) * DAY),
-    answeredAt: at(-(seed.publishedDaysAgo - 2 - index) * DAY),
-    ...q,
-  }));
-  const preBid = seed.preBid
-    ? {
-        at: at(seed.preBid.inMs),
-        location: seed.preBid.location,
-        mandatory: seed.preBid.mandatory,
-      }
-    : null;
-  const awarded = seed.tabulation?.find((row) => row.awarded) ?? null;
-
-  const timeline: SolicitationDetail["timeline"] = [
-    { at: publishedAt, label: "Published", kind: "publish" },
-    ...(preBid
-      ? [
-          {
-            at: preBid.at,
-            label: preBid.mandatory
-              ? "Mandatory pre-bid"
-              : "Pre-bid conference",
-            kind: "prebid" as const,
-          },
-        ]
-      : []),
-    ...addenda.map((a) => ({
-      at: a.issuedAt,
-      label: `Addendum ${a.number}`,
-      kind: "addendum" as const,
-    })),
-    { at: questionDeadline, label: "Q&A cutoff", kind: "qa" },
-    { at: submissionDeadline, label: "Submission deadline", kind: "deadline" },
-    ...(seed.status === "PENDING_AWARD" || seed.status === "AWARDED"
-      ? [
-          {
-            at: at(seed.deadlineInMs + 1 * DAY),
-            label: "Official bid opening",
-            kind: "opening" as const,
-          },
-        ]
-      : []),
-    ...(awarded
-      ? [
-          {
-            at: at(seed.deadlineInMs + 14 * DAY),
-            label: "Award notice",
-            kind: "award" as const,
-          },
-        ]
-      : []),
-  ];
-  timeline.sort((a, b) => a.at.localeCompare(b.at));
-
-  return {
-    id: seed.id,
-    number: seed.number,
-    title: seed.title,
-    summary: seed.summary,
-    description: seed.description,
-    scope: seed.scope,
-    type: seed.type,
-    status: seed.status,
-    department: seed.department,
-    agency: seed.agency,
-    commodityCodes: seed.codes,
-    estimatedBudget: seed.budget,
-    publishedAt,
-    questionDeadline,
-    submissionDeadline,
-    planHolderCount: seed.planHolders,
-    sealedSubmissionCount: seed.submissions,
-    addendaCount: addenda.length,
-    awardAmount: awarded?.amount ?? null,
-    awardedVendor: awarded?.vendor ?? null,
-    preBid,
-    documents: documentsFor(seed),
-    addenda,
-    questions,
-    timeline,
-    tabulation: seed.tabulation ?? null,
-  };
-}
-
-export const solicitations: SolicitationDetail[] = seeds.map(build);
-
-export const registeredVendors = 1_284;
-
-export const demoVendor: VendorProfile = {
-  id: "vendor-bluewater",
-  name: "Bluewater Civil & Technology Group",
-  classifications: ["Small Business", "Local Vendor", "WBE"],
-  commodityCodes: [codes.network, codes.cyber, codes.paving, codes.engineering],
-};
-
-export const demoVendorBids: VendorBid[] = [
-  {
-    solicitationId: "sol-2026-041",
-    submittedAt: at(-18 * HOUR),
-    receipt: "SB-7F3A-91C2",
-  },
-  {
-    solicitationId: "sol-2026-030",
-    submittedAt: at(-3 * DAY),
-    receipt: "SB-22D0-4B7E",
-  },
-];
-
-export const activity: ActivityItem[] = [
-  {
-    id: "a1",
-    at: at(-7 * 60_000),
-    kind: "submission",
-    message: "Sealed bid received on HP-PW-2026-041",
-    solicitationId: "sol-2026-041",
-  },
-  {
-    id: "a2",
-    at: at(-42 * 60_000),
-    kind: "qa",
-    message: "Q&A answer published for RC-PR-2026-063",
-    solicitationId: "sol-2026-063",
-  },
-  {
-    id: "a3",
-    at: at(-1 * DAY),
-    kind: "addendum",
-    message: "Addendum 1 issued for HP-IT-2026-052",
-    solicitationId: "sol-2026-052",
-  },
-  {
-    id: "a4",
-    at: at(-1 * DAY - 3 * HOUR),
-    kind: "opening",
-    message: "Bids closed on LTA-2026-030 — awaiting official opening",
-    solicitationId: "sol-2026-030",
-  },
-  {
-    id: "a5",
-    at: at(-2 * DAY),
-    kind: "published",
-    message: "MAUSD-2026-078 published: Rooftop Solar & Battery Storage",
-    solicitationId: "sol-2026-078",
-  },
-  {
-    id: "a6",
-    at: at(-33 * DAY),
-    kind: "award",
-    message: "HP-IT-2026-009 awarded to Bluewater Cyber Defense",
-    solicitationId: "sol-2026-009",
   },
 ];

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Gate } from "../components/Gate";
 import { Icon } from "../components/Icon";
 import {
   DeadlinePill,
@@ -29,6 +30,18 @@ async function fingerprint(file: File): Promise<string> {
 }
 
 export function VendorPage() {
+  return (
+    <Gate
+      roles={["VENDOR"]}
+      title="Vendor portal"
+      description="Sign in with a vendor account to see bids matched to your commodity codes and track your sealed bids."
+    >
+      <VendorPortal />
+    </Gate>
+  );
+}
+
+function VendorPortal() {
   const portal = useApi((signal) => api.vendorPortal(signal), "vendor");
 
   if (portal.status === "error")

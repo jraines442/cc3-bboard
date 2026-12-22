@@ -7,7 +7,7 @@ const envDir = fileURLToPath(new URL("../..", import.meta.url));
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, envDir, "");
   const apiPort = Number(env.API_PORT ?? 3000);
-  const webPort = Number(env.WEB_PORT ?? 5173);
+  const webPort = Number(env.WEB_PORT ?? 8173);
 
   return {
     envDir,

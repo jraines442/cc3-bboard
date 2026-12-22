@@ -11,5 +11,5 @@ RUN npm ci
 
 COPY . .
 
-EXPOSE 3000 5173
+EXPOSE 3000 8173
 CMD ["npm", "run", "dev"]
