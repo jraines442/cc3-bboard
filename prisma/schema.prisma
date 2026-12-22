@@ -1,0 +1,60 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Solicitation {
+  id          String         @id @default(uuid()) @db.Uuid
+  dueDate     DateTime       @map("due_date") @db.Timestamptz(3)
+  uploads     MultipartUpload[]
+  files       SubmissionFile[]
+
+  @@map("solicitations")
+}
+
+model MultipartUpload {
+  id             String          @id @default(uuid()) @db.Uuid
+  userId         String          @map("user_id") @db.Uuid
+  solicitationId String          @map("solicitation_id") @db.Uuid
+  objectKey      String          @unique @map("object_key")
+  s3UploadId     String          @map("s3_upload_id")
+  fileName       String          @map("file_name")
+  contentType    String          @map("content_type")
+  fileSize       BigInt          @map("file_size")
+  status         UploadStatus    @default(IN_PROGRESS)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  completedAt    DateTime?       @map("completed_at") @db.Timestamptz(3)
+  solicitation   Solicitation    @relation(fields: [solicitationId], references: [id], onDelete: Cascade)
+  file           SubmissionFile?
+
+  @@index([userId, solicitationId, status])
+  @@map("multipart_uploads")
+}
+
+model SubmissionFile {
+  id             String          @id @default(uuid()) @db.Uuid
+  uploadId       String          @unique @map("upload_id") @db.Uuid
+  solicitationId String          @map("solicitation_id") @db.Uuid
+  userId         String          @map("user_id") @db.Uuid
+  objectKey      String          @unique @map("object_key")
+  fileName       String          @map("file_name")
+  contentType    String          @map("content_type")
+  fileSize       BigInt          @map("file_size")
+  checksumSha256 String          @map("checksum_sha256")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  upload         MultipartUpload @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+  solicitation   Solicitation    @relation(fields: [solicitationId], references: [id], onDelete: Cascade)
+
+  @@index([solicitationId, userId])
+  @@map("submission_files")
+}
+
+enum UploadStatus {
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
