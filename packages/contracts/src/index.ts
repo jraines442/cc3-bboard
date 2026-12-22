@@ -1,0 +1,156 @@
+/**
+ * Shared API contracts. Type-only: both apps `import type` from here so the
+ * wire format has one source of truth and nothing ships at runtime.
+ */
+
+export type SolicitationType = "RFP" | "RFQ" | "ITB" | "RFI";
+
+export type SolicitationStatus =
+  "OPEN" | "CLOSED" | "PENDING_AWARD" | "AWARDED" | "CANCELED";
+
+export type BusinessClassification =
+  "Small Business" | "MBE" | "WBE" | "SDVOSB" | "Local Vendor";
+
+export interface CommodityCode {
+  scheme: "NIGP" | "NAICS";
+  code: string;
+  title: string;
+}
+
+export interface Agency {
+  id: string;
+  name: string;
+  city: string;
+  region: string;
+}
+
+export interface DocumentSummary {
+  id: string;
+  name: string;
+  kind: "pdf" | "xlsx" | "docx" | "dwg";
+  sizeKb: number;
+  addendum?: number;
+}
+
+export interface Addendum {
+  number: number;
+  issuedAt: string;
+  summary: string;
+}
+
+export interface PublishedQuestion {
+  id: string;
+  askedAt: string;
+  question: string;
+  answer: string;
+  answeredAt: string;
+}
+
+export interface TimelineEvent {
+  at: string;
+  label: string;
+  kind:
+    "publish" | "prebid" | "addendum" | "qa" | "deadline" | "opening" | "award";
+}
+
+export interface BidTabulationRow {
+  vendor: string;
+  amount: number;
+  compliant: boolean;
+  classifications: BusinessClassification[];
+  awarded: boolean;
+}
+
+export interface SolicitationSummary {
+  id: string;
+  number: string;
+  title: string;
+  summary: string;
+  type: SolicitationType;
+  status: SolicitationStatus;
+  department: string;
+  agency: Agency;
+  commodityCodes: CommodityCode[];
+  estimatedBudget: number | null;
+  publishedAt: string;
+  questionDeadline: string | null;
+  submissionDeadline: string;
+  planHolderCount: number;
+  sealedSubmissionCount: number;
+  addendaCount: number;
+  awardAmount: number | null;
+  awardedVendor: string | null;
+}
+
+export interface SolicitationDetail extends SolicitationSummary {
+  description: string;
+  scope: string[];
+  preBid: { at: string; location: string; mandatory: boolean } | null;
+  documents: DocumentSummary[];
+  addenda: Addendum[];
+  questions: PublishedQuestion[];
+  timeline: TimelineEvent[];
+  tabulation: BidTabulationRow[] | null;
+}
+
+export type SortKey = "deadline" | "newest" | "budget";
+
+export interface SolicitationQuery {
+  q?: string;
+  status?: SolicitationStatus | "ACTIVE";
+  type?: SolicitationType;
+  department?: string;
+  code?: string;
+  sort?: SortKey;
+}
+
+export interface Facet {
+  value: string;
+  count: number;
+}
+
+export interface SolicitationListResponse {
+  items: SolicitationSummary[];
+  total: number;
+  facets: {
+    status: Facet[];
+    type: Facet[];
+    department: Facet[];
+  };
+}
+
+export interface BoardStats {
+  openCount: number;
+  closingThisWeek: number;
+  openValue: number;
+  awardedYtdValue: number;
+  registeredVendors: number;
+  agencies: number;
+}
+
+export interface ActivityItem {
+  id: string;
+  at: string;
+  kind: "published" | "addendum" | "qa" | "submission" | "opening" | "award";
+  message: string;
+  solicitationId: string;
+}
+
+export interface VendorProfile {
+  id: string;
+  name: string;
+  classifications: BusinessClassification[];
+  commodityCodes: CommodityCode[];
+}
+
+export interface VendorBid {
+  solicitationId: string;
+  submittedAt: string;
+  receipt: string;
+}
+
+export interface VendorPortalResponse {
+  vendor: VendorProfile;
+  matches: SolicitationSummary[];
+  bids: (VendorBid & { solicitation: SolicitationSummary })[];
+}

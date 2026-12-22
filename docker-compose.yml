@@ -11,8 +11,8 @@ services:
       S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-cc3_bboard}
       S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-cc3_bboard_dev_password}
     ports:
-      - "${API_PORT:-3000}:3000"
-      - "${WEB_PORT:-5173}:5173"
+      - "${API_PORT:-3000}:${API_PORT:-3000}"
+      - "${WEB_PORT:-5173}:${WEB_PORT:-5173}"
     volumes:
       - .:/workspace
       - app_node_modules:/workspace/node_modules
@@ -35,7 +35,11 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cc3_bboard} -d ${POSTGRES_DB:-cc3_bboard}"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-cc3_bboard} -d ${POSTGRES_DB:-cc3_bboard}",
+        ]
       interval: 5s
       timeout: 5s
       retries: 10

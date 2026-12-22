@@ -2,6 +2,7 @@
   "name": "cc3-bboard",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -10,9 +11,27 @@
     "dev": "concurrently \"npm run dev --workspace @cc3-bboard/api\" \"npm run dev --workspace @cc3-bboard/web\"",
     "build": "npm run build --workspace @cc3-bboard/api && npm run build --workspace @cc3-bboard/web",
     "db:generate": "npm run generate --workspace @cc3-bboard/database",
-    "db:validate": "npm run validate --workspace @cc3-bboard/database"
+    "db:validate": "npm run validate --workspace @cc3-bboard/database",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
+    "demo:gif": "node scripts/record-demo.mjs"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "@eslint/js": "^10.0.1",
+    "@types/pngjs": "^6.0.5",
+    "concurrently": "^9.1.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "gifenc": "^1.0.3",
+    "globals": "^17.15.1",
+    "playwright-core": "^1.66.1",
+    "pngjs": "^7.0.0",
+    "prettier": "^3.10.3",
+    "typescript-eslint": "^8.77.0"
   }
 }
