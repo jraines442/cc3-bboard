@@ -1,6 +1,14 @@
 import type {
   ActivityItem,
+  AgencySolicitation,
+  ApiError,
   BoardStats,
+  CreateSolicitationRequest,
+  FollowsResponse,
+  LoginRequest,
+  MeResponse,
+  PlanHolderAccessResponse,
+  RegisterVendorRequest,
   SolicitationDetail,
   SolicitationListResponse,
   SolicitationQuery,
@@ -11,10 +19,42 @@ import { useEffect, useState } from "react";
 /** All API traffic goes through the Vite proxy, so the base is a path, not a host. */
 export const API_BASE = "/api";
 
-async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, { signal });
-  if (!response.ok)
-    throw new Error(`${response.status} ${response.statusText}`);
+/** An API failure carrying the HTTP status and the server's message. */
+export class ApiRequestError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly issues: ApiError["issues"] = [],
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(
+  path: string,
+  {
+    method = "GET",
+    body,
+    signal,
+  }: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method,
+    signal,
+    credentials: "same-origin",
+    headers:
+      body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const error = (await response.json().catch(() => null)) as ApiError | null;
+    throw new ApiRequestError(
+      response.status,
+      error?.error ?? response.statusText,
+      error?.issues,
+    );
+  }
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
@@ -27,22 +67,60 @@ function toSearch(query: SolicitationQuery): string {
   return text ? `?${text}` : "";
 }
 
+const id = encodeURIComponent;
+
 export const api = {
   solicitations: (query: SolicitationQuery, signal?: AbortSignal) =>
-    getJson<SolicitationListResponse>(
-      `/solicitations${toSearch(query)}`,
+    request<SolicitationListResponse>(`/solicitations${toSearch(query)}`, {
       signal,
-    ),
-  solicitation: (id: string, signal?: AbortSignal) =>
-    getJson<SolicitationDetail>(
-      `/solicitations/${encodeURIComponent(id)}`,
+    }),
+  solicitation: (solicitationId: string, signal?: AbortSignal) =>
+    request<SolicitationDetail>(`/solicitations/${id(solicitationId)}`, {
       signal,
-    ),
-  stats: (signal?: AbortSignal) => getJson<BoardStats>("/stats", signal),
+    }),
+  stats: (signal?: AbortSignal) => request<BoardStats>("/stats", { signal }),
   activity: (signal?: AbortSignal) =>
-    getJson<ActivityItem[]>("/activity", signal),
+    request<ActivityItem[]>("/activity", { signal }),
   vendorPortal: (signal?: AbortSignal) =>
-    getJson<VendorPortalResponse>("/vendor/portal", signal),
+    request<VendorPortalResponse>("/vendor/portal", { signal }),
+
+  me: (signal?: AbortSignal) => request<MeResponse>("/auth/me", { signal }),
+  login: (body: LoginRequest) =>
+    request<MeResponse>("/auth/login", { method: "POST", body }),
+  register: (body: RegisterVendorRequest) =>
+    request<MeResponse>("/auth/register", { method: "POST", body }),
+  logout: () => request<undefined>("/auth/logout", { method: "POST" }),
+
+  follows: (signal?: AbortSignal) =>
+    request<FollowsResponse>("/me/follows", { signal }),
+  follow: (solicitationId: string) =>
+    request<undefined>(`/solicitations/${id(solicitationId)}/follow`, {
+      method: "PUT",
+    }),
+  unfollow: (solicitationId: string) =>
+    request<undefined>(`/solicitations/${id(solicitationId)}/follow`, {
+      method: "DELETE",
+    }),
+  accessDocument: (solicitationId: string, documentId: string) =>
+    request<PlanHolderAccessResponse>(
+      `/solicitations/${id(solicitationId)}/documents/${id(documentId)}/access`,
+      {
+        method: "POST",
+      },
+    ),
+
+  agencySolicitations: (signal?: AbortSignal) =>
+    request<AgencySolicitation[]>("/agency/solicitations", { signal }),
+  createSolicitation: (body: CreateSolicitationRequest) =>
+    request<AgencySolicitation>("/agency/solicitations", {
+      method: "POST",
+      body,
+    }),
+  publishSolicitation: (solicitationId: string) =>
+    request<AgencySolicitation>(
+      `/agency/solicitations/${id(solicitationId)}/publish`,
+      { method: "POST" },
+    ),
 };
 
 export type AsyncState<T> =

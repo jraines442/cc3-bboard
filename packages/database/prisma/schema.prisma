@@ -47,6 +47,14 @@ enum QuestionStatus {
   WITHDRAWN
 }
 
+enum BusinessClassification {
+  SMALL_BUSINESS
+  MBE
+  WBE
+  SDVOSB
+  LOCAL_VENDOR
+}
+
 enum SubmissionStatus {
   RECEIVED
   WITHDRAWN
@@ -69,6 +77,24 @@ model User {
   answeredQuestions  Question[]             @relation("QuestionAnswerer")
   submissions        Submission[]           @relation("SubmissionSubmitter")
   auditLogs          AuditLog[]             @relation("AuditActor")
+  sessions           Session[]
+  follows            Follow[]
+}
+
+/// Server-side session. Only a SHA-256 hash of the cookie token is stored.
+model Session {
+  id          String   @id @default(cuid())
+  tokenHash   String   @unique
+  userId      String
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  lastSeenAt  DateTime @default(now()) @db.Timestamptz(6)
+  expiresAt   DateTime @db.Timestamptz(6)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Organization {
@@ -87,6 +113,7 @@ model Organization {
   country             String                      @default("US")
   phone               String?
   website             String?
+  classifications     BusinessClassification[]
   createdAt           DateTime                    @default(now()) @db.Timestamptz(6)
   updatedAt           DateTime                    @updatedAt @db.Timestamptz(6)
   memberships         OrganizationMembership[]
@@ -94,6 +121,7 @@ model Organization {
   commodityCodes      OrganizationCommodityCode[]
   submissions         Submission[]
   auditLogs           AuditLog[]
+  planHolderOf        PlanHolder[]
 
   @@index([type, name])
 }
@@ -140,7 +168,9 @@ model Solicitation {
   authorId             String
   number               String
   title                String
+  summary              String                      @default("") @db.Text
   description          String                      @db.Text
+  scope                String[]
   type                 SolicitationType
   status               SolicitationStatus         @default(DRAFT)
   department           String?
@@ -150,6 +180,8 @@ model Solicitation {
   submissionDeadline   DateTime?                   @db.Timestamptz(6)
   preBidAt             DateTime?                   @db.Timestamptz(6)
   preBidDetails        String?                     @db.Text
+  preBidMandatory      Boolean                     @default(false)
+  awardAmount          Decimal?                    @db.Decimal(14, 2)
   publishedAt          DateTime?                   @db.Timestamptz(6)
   awardedAt            DateTime?                   @db.Timestamptz(6)
   createdAt            DateTime                    @default(now()) @db.Timestamptz(6)
@@ -161,6 +193,8 @@ model Solicitation {
   addenda              Addendum[]
   questions            Question[]
   submissions          Submission[]
+  planHolders          PlanHolder[]
+  follows              Follow[]
 
   @@unique([agencyId, number])
   @@index([status, submissionDeadline])
@@ -241,6 +275,10 @@ model Submission {
   vendorId         String
   submitterId      String
   status           SubmissionStatus @default(RECEIVED)
+  /// Revealed only after the official opening.
+  bidAmount        Decimal?         @db.Decimal(14, 2)
+  responsive       Boolean?
+  awarded          Boolean          @default(false)
   submittedAt      DateTime         @default(now()) @db.Timestamptz(6)
   withdrawnAt      DateTime?        @db.Timestamptz(6)
   openedAt         DateTime?        @db.Timestamptz(6)
@@ -270,4 +308,27 @@ model AuditLog {
   @@index([organizationId, occurredAt])
   @@index([entityType, entityId, occurredAt])
   @@index([actorId, occurredAt])
+}
+
+/// A vendor organization that viewed or downloaded solicitation documents.
+model PlanHolder {
+  solicitationId String
+  organizationId String
+  firstAccessAt  DateTime     @default(now()) @db.Timestamptz(6)
+  solicitation   Solicitation @relation(fields: [solicitationId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([solicitationId, organizationId])
+  @@index([organizationId])
+}
+
+model Follow {
+  userId         String
+  solicitationId String
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  solicitation   Solicitation @relation(fields: [solicitationId], references: [id], onDelete: Cascade)
+
+  @@id([userId, solicitationId])
+  @@index([solicitationId])
 }
