@@ -1865,28 +1865,10 @@ main {
   color: var(--accent);
 }
 
-.drop.is-sealing .drop__icon {
-  animation: seal 0.9s var(--ease) infinite;
-}
-
 @keyframes seal {
   50% {
     transform: scale(1.12) rotate(-6deg);
   }
-}
-
-.sealed-receipt {
-  display: flex;
-  gap: 0.75rem;
-  margin-top: 1rem;
-  padding: 0.9rem;
-  border-radius: 12px;
-  background: var(--good-soft);
-  animation: rise 0.4s var(--ease);
-}
-
-.sealed-receipt > .icon {
-  color: var(--good);
 }
 
 .hash {
@@ -2424,4 +2406,227 @@ main {
   .radar__dot {
     background: CanvasText;
   }
+}
+
+/* ---------- Sealed bids ---------- */
+
+.bid-panel {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+
+.bid-panel__status {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin: 0 0 1rem;
+  color: var(--ink-2);
+}
+
+.bid-panel__status .icon {
+  align-self: center;
+  color: var(--good);
+}
+
+.sealed-files {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.sealed-files li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--good-soft);
+  animation: rise 0.4s var(--ease);
+}
+
+.sealed-files li > .icon {
+  margin-top: 0.15rem;
+  color: var(--good);
+}
+
+.sealed-files__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.sealed-files__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.upload-progress {
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+}
+
+.upload-progress progress {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: var(--accent);
+}
+
+.bid-panel__withdraw {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 0.9rem;
+  font-size: 0.9rem;
+}
+
+.btn--danger {
+  color: #fff;
+  background: var(--critical);
+}
+
+.btn--danger:hover {
+  background: color-mix(in srgb, var(--critical) 85%, #000);
+}
+
+.steps {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.6rem;
+  color: var(--ink-2);
+}
+
+/* Bid opening */
+
+.opening {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.opening__wait {
+  text-align: center;
+}
+
+.opening__ready {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.opening__ready p {
+  margin: 0;
+}
+
+.callout__actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.opening .callout {
+  margin: 0;
+  flex-wrap: wrap;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.opening-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.opening-table th,
+.opening-table td {
+  padding: 0.8rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+.opening-table thead th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.opening-table tbody th {
+  font-weight: 600;
+}
+
+.opening-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.opening-files a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--accent);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.input {
+  font: inherit;
+  color: var(--ink);
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.input--amount {
+  width: 9.5rem;
+  font-variant-numeric: tabular-nums;
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--accent);
+}
+
+.opening__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 1.1rem;
+}
+
+.opening__actions > p {
+  margin: 0 auto 0 0;
 }

@@ -13,6 +13,13 @@ export default defineConfig({
       DOTENV_OVERRIDE: "false",
       DATABASE_URL: testDatabaseUrl(),
       AUTH_RATE_LIMIT_MAX: "1000",
+      STORAGE_DRIVER: "memory",
+      // Test-only master key (32 bytes of 0x07). Never used outside this suite.
+      BID_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+      BID_ENCRYPTION_KEY_ID: "test",
+      BID_UPLOAD_GRACE_SECONDS: "0",
+      BID_MAX_FILE_MB: "1",
+      BID_MAX_FILES: "3",
     },
   },
 });

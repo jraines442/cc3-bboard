@@ -9,14 +9,31 @@ import {
 /* ---------- Shared clock: one interval drives every countdown on screen ---------- */
 
 const clockListeners = new Set<() => void>();
+/** Server time minus browser time; countdowns and cutoffs follow the server. */
+let clockOffset = 0;
 let clockNow = Date.now();
+
+/** Estimates the offset from one round trip, taking its midpoint as the server's moment. */
+export async function syncServerClock(
+  fetchTime: () => Promise<{ epochMs: number }>,
+) {
+  const sent = Date.now();
+  const { epochMs } = await fetchTime();
+  const received = Date.now();
+  clockOffset = epochMs - (sent + received) / 2;
+  clockNow = Date.now() + clockOffset;
+  clockListeners.forEach((l) => l());
+}
+
+/** The server's current time, as best the browser knows it. */
+export const serverNow = () => Date.now() + clockOffset;
 let clockTimer: ReturnType<typeof setInterval> | undefined;
 
 function subscribeClock(listener: () => void) {
   clockListeners.add(listener);
   if (!clockTimer) {
     clockTimer = setInterval(() => {
-      clockNow = Date.now();
+      clockNow = serverNow();
       clockListeners.forEach((l) => l());
     }, 1000);
   }

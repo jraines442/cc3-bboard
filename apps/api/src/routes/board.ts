@@ -41,6 +41,8 @@ const ACTIVITY_KIND: Record<string, ActivityItem["kind"]> = {
   "submission.received": "submission",
   "solicitation.closed": "opening",
   "bids.opened": "opening",
+  "tabulation.published": "opening",
+  "tabulation.updated": "opening",
   "award.published": "award",
 };
 

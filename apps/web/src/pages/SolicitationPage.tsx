@@ -1,4 +1,5 @@
 import type { SolicitationDetail, TimelineEvent } from "@cc3-bboard/contracts";
+import { BidPanel } from "../components/BidPanel";
 import { Icon } from "../components/Icon";
 import { BigCountdown, EmptyState, StatusBadge } from "../components/ui";
 import { useState } from "react";
@@ -13,6 +14,7 @@ import {
 } from "../lib/format";
 import { loginHref, useFollow } from "../lib/follow";
 import { navigate, useNow } from "../lib/hooks";
+import { hasRole, membershipFor, useSession } from "../lib/session";
 import { useToast } from "../lib/toast";
 
 export function SolicitationPage({ id }: { id: string }) {
@@ -62,6 +64,11 @@ function Detail({ s }: { s: SolicitationDetail }) {
   const toast = useToast();
   const { isFollowing, toggle } = useFollow(s.id, s.number);
   const [planHolders, setPlanHolders] = useState(s.planHolderCount);
+  const { user } = useSession();
+  const isVendor = hasRole(user, "VENDOR");
+  const ownsIt =
+    membershipFor(user, "BUYER", "AGENCY_ADMIN")?.organizationName ===
+    s.agency.name;
 
   const download = (documentId: string) => {
     api
@@ -131,6 +138,10 @@ function Detail({ s }: { s: SolicitationDetail }) {
 
       <div className="detail__layout">
         <div className="detail__main">
+          {isVendor && (
+            <BidPanel key={s.id} solicitationId={s.id} number={s.number} />
+          )}
+
           <section className="panel">
             <h2>Overview</h2>
             <p>{s.description}</p>
@@ -293,15 +304,39 @@ function Detail({ s }: { s: SolicitationDetail }) {
               )}
             </dl>
 
-            {s.status === "OPEN" && (
+            {ownsIt ? (
               <button
                 type="button"
                 className="btn btn--primary btn--block"
-                onClick={() => navigate("/vendor")}
+                onClick={() => navigate(`/buyer/s/${s.id}`)}
               >
-                Submit a sealed bid <Icon name="arrowRight" size={16} />
+                <Icon name="unlock" size={16} /> Bid opening &amp; tabulation
               </button>
-            )}
+            ) : s.status === "OPEN" && !deadlinePassed ? (
+              isVendor ? (
+                <a
+                  className="btn btn--primary btn--block"
+                  href="#your-bid"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    document
+                      .getElementById("your-bid")
+                      ?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                >
+                  Submit a sealed bid <Icon name="arrowRight" size={16} />
+                </a>
+              ) : !user ? (
+                <button
+                  type="button"
+                  className="btn btn--primary btn--block"
+                  onClick={() => navigate(loginHref())}
+                >
+                  Sign in to submit a sealed bid{" "}
+                  <Icon name="arrowRight" size={16} />
+                </button>
+              ) : null
+            ) : null}
           </div>
         </aside>
       </div>

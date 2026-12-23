@@ -12,6 +12,7 @@ import {
 } from "../auth/sessions.js";
 import { prisma } from "../db.js";
 import { notFound, params, route } from "../http.js";
+import { receiptFor } from "../sealing/service.js";
 import {
   classificationLabel,
   PUBLIC_STATUSES,
@@ -65,7 +66,7 @@ vendorRouter.get(
       bids: submissions.map((s) => ({
         solicitationId: s.solicitationId,
         submittedAt: s.submittedAt.toISOString(),
-        receipt: `SB-${s.id.slice(-8).toUpperCase()}`,
+        receipt: receiptFor(s.id),
         solicitation: toSummary(s.solicitation, now.getTime()),
       })),
     };

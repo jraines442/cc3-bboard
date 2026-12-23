@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Gate } from "../components/Gate";
 import { Icon } from "../components/Icon";
 import {
@@ -10,24 +9,6 @@ import {
 import { api, useApi } from "../lib/api";
 import { longDateTime } from "../lib/format";
 import { navigate } from "../lib/hooks";
-import { useToast } from "../lib/toast";
-
-interface Receipt {
-  file: string;
-  sizeKb: number;
-  sha256: string;
-  at: string;
-}
-
-async function fingerprint(file: File): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    await file.arrayBuffer(),
-  );
-  return [...new Uint8Array(digest)]
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 export function VendorPage() {
   return (
@@ -93,7 +74,7 @@ function VendorPortal() {
         </section>
 
         <aside className="vendor-side">
-          <SealedDrop />
+          <HowSealingWorks />
           <section className="panel">
             <h2>Your sealed bids</h2>
             <ul className="bids">
@@ -130,68 +111,30 @@ function VendorPortal() {
   );
 }
 
-function SealedDrop() {
-  const toast = useToast();
-  const [dragging, setDragging] = useState(false);
-  const [sealing, setSealing] = useState(false);
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
-
-  async function seal(file: File | undefined) {
-    if (!file) return;
-    setSealing(true);
-    const [sha256] = await Promise.all([
-      fingerprint(file),
-      new Promise((r) => setTimeout(r, 900)),
-    ]);
-    setReceipt({
-      file: file.name,
-      sizeKb: Math.ceil(file.size / 1024),
-      sha256,
-      at: new Date().toISOString(),
-    });
-    setSealing(false);
-    toast("Bid sealed. Your receipt fingerprint is saved.");
-  }
-
+function HowSealingWorks() {
   return (
     <section className="panel">
-      <h2>Seal a bid</h2>
-      <label
-        className={`drop ${dragging ? "is-dragging" : ""} ${sealing ? "is-sealing" : ""}`}
-        onDragOver={(e) => (e.preventDefault(), setDragging(true))}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          void seal(e.dataTransfer.files[0]);
-        }}
-      >
-        <input
-          type="file"
-          className="sr-only"
-          onChange={(e) => void seal(e.target.files?.[0])}
-        />
-        <span className="drop__icon">
-          <Icon name={sealing ? "shield" : "lock"} size={26} />
-        </span>
-        <strong>{sealing ? "Sealing…" : "Drop your proposal PDF"}</strong>
-        <span className="muted small">
-          Fingerprinted in your browser with SHA-256. Demo only: nothing is
-          uploaded.
-        </span>
-      </label>
-      {receipt && (
-        <div className="sealed-receipt" role="status">
-          <Icon name="shield" size={18} />
-          <div>
-            <strong>{receipt.file}</strong> · {receipt.sizeKb} KB
-            <code className="hash">{receipt.sha256}</code>
-            <span className="muted small">
-              Sealed {longDateTime(receipt.at)}
-            </span>
-          </div>
-        </div>
-      )}
+      <h2>
+        <Icon name="shield" size={18} /> How sealing works
+      </h2>
+      <ol className="steps">
+        <li>
+          Open any solicitation and drop your bid files in{" "}
+          <strong>Your sealed bid</strong>.
+        </li>
+        <li>
+          Your browser fingerprints each file with SHA-256. That hash is your
+          receipt.
+        </li>
+        <li>
+          The server encrypts every file with its own AES-256 key the moment it
+          arrives. Nobody, the buyer included, can read it early.
+        </li>
+        <li>
+          Change or withdraw your bid until the deadline. After it, files stay
+          locked until the official, audited bid opening.
+        </li>
+      </ol>
     </section>
   );
 }

@@ -144,10 +144,12 @@ export function toDetail(row: DetailRow, now = Date.now()): SolicitationDetail {
   const summary = toSummary(row, now);
   const addendumVersion = new Map(row.addenda.map((a) => [a.id, a.version]));
   const opened = row.submissions.filter((s) => s.status === "OPENED");
-  const openedAt = opened.reduce<Date | null>(
-    (min, s) => (s.openedAt && (!min || s.openedAt < min) ? s.openedAt : min),
-    null,
-  );
+  const openedAt =
+    row.openedAt ??
+    opened.reduce<Date | null>(
+      (min, s) => (s.openedAt && (!min || s.openedAt < min) ? s.openedAt : min),
+      null,
+    );
 
   const timeline: TimelineEvent[] = [
     { at: summary.publishedAt, label: "Published", kind: "publish" },
@@ -202,18 +204,19 @@ export function toDetail(row: DetailRow, now = Date.now()): SolicitationDetail {
   ];
   timeline.sort((a, b) => a.at.localeCompare(b.at));
 
-  // Amounts exist only for opened bids; sealed bids reveal nothing but their count.
-  const tabulation = opened.some((s) => s.bidAmount !== null)
-    ? opened
-        .filter((s) => s.bidAmount !== null)
-        .map((s) => ({
-          vendor: s.vendor.name,
-          amount: Number(s.bidAmount),
-          compliant: s.responsive ?? false,
-          classifications: s.vendor.classifications.map(classificationLabel),
-          awarded: s.awarded,
-        }))
-    : null;
+  // Amounts exist only for opened bids, and go public only when the buyer publishes the tab.
+  const tabulation =
+    row.tabulationPublishedAt && opened.some((s) => s.bidAmount !== null)
+      ? opened
+          .filter((s) => s.bidAmount !== null)
+          .map((s) => ({
+            vendor: s.vendor.name,
+            amount: Number(s.bidAmount),
+            compliant: s.responsive ?? false,
+            classifications: s.vendor.classifications.map(classificationLabel),
+            awarded: s.awarded,
+          }))
+      : null;
 
   return {
     ...summary,

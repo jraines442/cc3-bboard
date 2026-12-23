@@ -2,6 +2,7 @@ import type {
   ActivityItem,
   AgencySolicitation,
   ApiError,
+  BidOpeningView,
   BoardStats,
   CreateSolicitationRequest,
   FollowsResponse,
@@ -12,6 +13,9 @@ import type {
   SolicitationDetail,
   SolicitationListResponse,
   SolicitationQuery,
+  ServerTime,
+  TabulationRequest,
+  VendorBidState,
   VendorPortalResponse,
 } from "@cc3-bboard/contracts";
 import { useEffect, useState } from "react";
@@ -121,7 +125,108 @@ export const api = {
       `/agency/solicitations/${id(solicitationId)}/publish`,
       { method: "POST" },
     ),
+
+  serverTime: () => request<ServerTime>("/time"),
+
+  bidState: (solicitationId: string, signal?: AbortSignal) =>
+    request<VendorBidState>(`/solicitations/${id(solicitationId)}/bid`, {
+      signal,
+    }),
+  removeBidFile: (solicitationId: string, fileId: string) =>
+    request<VendorBidState>(
+      `/solicitations/${id(solicitationId)}/bid/files/${id(fileId)}`,
+      { method: "DELETE" },
+    ),
+  withdrawBid: (solicitationId: string) =>
+    request<VendorBidState>(
+      `/solicitations/${id(solicitationId)}/bid/withdraw`,
+      { method: "POST" },
+    ),
+
+  bidOpening: (solicitationId: string, signal?: AbortSignal) =>
+    request<BidOpeningView>(
+      `/agency/solicitations/${id(solicitationId)}/bids`,
+      { signal },
+    ),
+  openBids: (solicitationId: string) =>
+    request<BidOpeningView>(
+      `/agency/solicitations/${id(solicitationId)}/open`,
+      { method: "POST" },
+    ),
+  saveTabulation: (solicitationId: string, body: TabulationRequest) =>
+    request<BidOpeningView>(
+      `/agency/solicitations/${id(solicitationId)}/tabulation`,
+      { method: "PUT", body },
+    ),
+  /** Same-origin GET; the session cookie authorizes it and the API audits it. */
+  bidFileUrl: (submissionId: string, fileId: string) =>
+    `${API_BASE}/agency/bids/${id(submissionId)}/files/${id(fileId)}`,
 };
+
+/** Hex SHA-256 of a file, computed in the browser before upload. */
+export async function sha256Hex(file: File): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    await file.arrayBuffer(),
+  );
+  return [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/**
+ * Streams one file to the sealed-bid endpoint. XHR rather than fetch, because
+ * fetch can't report upload progress.
+ */
+export function uploadBidFile(
+  solicitationId: string,
+  file: File,
+  sha256: string,
+  onProgress: (fraction: number) => void,
+): Promise<VendorBidState> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(
+      "POST",
+      `${API_BASE}/solicitations/${id(solicitationId)}/bid/files`,
+    );
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.setRequestHeader("X-File-Name", encodeURIComponent(file.name));
+    if (/^[\w.+-]+\/[\w.+-]+$/.test(file.type))
+      xhr.setRequestHeader("X-File-Type", file.type);
+    xhr.setRequestHeader("X-Content-SHA256", sha256);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      const body = (() => {
+        try {
+          return JSON.parse(xhr.responseText) as unknown;
+        } catch {
+          return null;
+        }
+      })();
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(body as VendorBidState);
+      } else {
+        const error = body as ApiError | null;
+        reject(
+          new ApiRequestError(
+            xhr.status,
+            error?.error ?? `Upload failed (${xhr.status})`,
+            error?.issues,
+          ),
+        );
+      }
+    };
+    xhr.onerror = () =>
+      reject(
+        new ApiRequestError(0, "Network error: the upload didn't finish."),
+      );
+    xhr.send(file);
+  });
+}
 
 export type AsyncState<T> =
   | { status: "loading"; data: T | undefined }

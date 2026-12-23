@@ -71,7 +71,7 @@ Public procurement runs on public money, but the portals that publish it are oft
     </td>
     <td width="50%">
       <img src="docs/screens/09-sealed.png" alt="Vendor portal with a sealed bid receipt" />
-      <p><b>🔏 Seal it and get proof.</b> Drop a proposal and your browser fingerprints it with SHA-256 before anything leaves your machine. That hash is your receipt that the file you sealed is the file they open.</p>
+      <p><b>🔏 Seal it and get proof.</b> Drop your bid files and your browser fingerprints each with SHA-256 before it leaves your machine. The server checks that hash, then encrypts the file with its own AES-256 key the moment it arrives. Nobody, the buyer included, can read it before the official opening.</p>
     </td>
   </tr>
 </table>
@@ -85,20 +85,22 @@ Public procurement runs on public money, but the portals that publish it are oft
 - 🧭 **Shareable URLs** for every filter, sort and solicitation
 - 💀 **Skeletons, not spinners.** Filters keep the previous results on screen while new ones load
 - 🔐 **Real accounts:** argon2 passwords, server-side sessions in httpOnly cookies, vendor / buyer / admin roles, and agency-scoped workspaces
-- 🧾 **Append-only audit log:** logins, document downloads and publishes are recorded with user, IP and UTC time, and Postgres triggers reject any update or delete
+- 🧾 **Append-only audit log:** logins, bid sealing, the bid opening, every bid-file download and every publish are recorded with user, IP and UTC time, and Postgres triggers reject any update or delete
+- ⏱️ **Cutoffs on the server's clock:** uploads are refused after the deadline (an upload already under way gets a short grace window), and countdowns sync to server time so a fast laptop clock can't mislead a vendor
 - 📈 **Charts held to a validated dataviz palette:** single-hue bars, reserved status colors, and the table doubles as the chart's accessible view
 
 <br/>
 
 ## Quick start
 
-Needs Node 20+ and Docker (for Postgres). About two minutes:
+Needs Node 20+ and Docker (for Postgres and S3-compatible storage). About two minutes:
 
 ```bash
 git clone https://github.com/jraines442/cc3-bboard.git && cd cc3-bboard
 npm install
-cp .env.example .env          # set SEED_DEMO_PASSWORD (12+ characters)
-docker compose up -d postgres redis
+cp .env.example .env          # set SEED_DEMO_PASSWORD (12+ characters) and BID_ENCRYPTION_KEY:
+node -e "console.log(crypto.randomBytes(32).toString('base64'))"
+docker compose up -d postgres redis storage
 npm run db:generate && npm run db:deploy && npm run db:seed
 npm run dev
 ```
@@ -107,23 +109,24 @@ Open **<http://localhost:8173>**. The seed loads a realistic, fictional dataset 
 
 **Demo accounts** (password is your `SEED_DEMO_PASSWORD`):
 
-| Account                      | Role         | Sees                                                     |
-| :--------------------------- | :----------- | :------------------------------------------------------- |
-| `vendor@bluewater.example`   | Vendor       | Vendor portal, follows, document downloads (plan holder) |
-| `buyer@harbor-point.example` | Buyer        | City of Harbor Point workspace: draft and publish        |
-| `admin@harbor-point.example` | Agency admin | Same workspace with admin rights                         |
+| Account                      | Role         | Sees                                                                                                                        |
+| :--------------------------- | :----------- | :-------------------------------------------------------------------------------------------------------------------------- |
+| `vendor@bluewater.example`   | Vendor       | Vendor portal, follows, plan-holder downloads, and sealed bids on any open solicitation                                     |
+| `buyer@harbor-point.example` | Buyer        | City of Harbor Point workspace: draft, publish, open bids and publish bid tabs (HP-FAC-2026-030 is waiting for its opening) |
+| `admin@harbor-point.example` | Agency admin | Same workspace with admin rights                                                                                            |
 
 Vendors can also register themselves from the sign-in page.
 
-| Service    | URL                            |
-| :--------- | :----------------------------- |
-| Web app    | <http://localhost:8173>        |
-| API health | <http://localhost:3000/health> |
-| Postgres   | `localhost:15432`              |
+| Service    | URL                                 |
+| :--------- | :---------------------------------- |
+| Web app    | <http://localhost:8173>             |
+| API health | <http://localhost:3000/health>      |
+| Postgres   | `localhost:15432`                   |
+| S3 storage | <http://localhost:8333> (SeaweedFS) |
 
-Ports come from `.env` (`API_PORT`, `WEB_PORT`, `POSTGRES_PORT`). Nothing is hardcoded across files. Postgres listens on 15432 so it never collides with a local Postgres on 5432, and the web app uses 8173 because Windows often reserves ports around 5173.
+Ports come from `.env` (`API_PORT`, `WEB_PORT`, `POSTGRES_PORT`, `S3_PORT`). Nothing is hardcoded across files. Postgres listens on 15432 so it never collides with a local Postgres on 5432, and the web app uses 8173 because Windows often reserves ports around 5173.
 
-> The `minio/minio` image is no longer published on Docker Hub, so `docker compose up` for the full stack needs an S3-compatible replacement. That lands with document storage in the sealed-bid release.
+> **Guard `BID_ENCRYPTION_KEY`.** It wraps the key of every sealed bid file. Keep it out of git, back it up somewhere safe, and never change it while bids are sealed: without it, sealed bids can't be opened. In production, point the `S3_*` variables at AWS S3, Cloudflare R2, Backblaze B2 or any S3-compatible store.
 
 <br/>
 
@@ -141,7 +144,7 @@ flowchart LR
   subgraph Data
     P[(PostgreSQL<br/>Prisma schema)]
     R[(Redis<br/>BullMQ alerts)]
-    M[(MinIO / S3<br/>bid documents)]
+    M[(S3 / SeaweedFS<br/>encrypted bid files)]
   end
   W -- /api via Vite proxy --> A
   W -. import type .-> C
@@ -161,20 +164,30 @@ flowchart LR
 
 **API**
 
-| Endpoint                                                            | Access       | Returns                                                           |
-| :------------------------------------------------------------------ | :----------- | :---------------------------------------------------------------- |
-| `GET /api/solicitations?q=&status=&type=&department=&code=&sort=`   | Public       | Filtered list plus facet counts                                   |
-| `GET /api/solicitations/:id`                                        | Public       | Full detail: scope, timeline, documents, addenda, Q&A, tabulation |
-| `GET /api/stats` · `/api/activity` · `/api/commodity-codes`         | Public       | Board totals, public activity feed, code list                     |
-| `GET /api/auth/me` · `POST /api/auth/login` · `register` · `logout` | Public       | Session user; sign in, vendor sign-up, sign out                   |
-| `POST /api/solicitations/:id/documents/:documentId/access`          | Vendor       | Records the vendor as a plan holder (audited)                     |
-| `GET /api/vendor/portal`                                            | Vendor       | Profile, commodity-code matches and bid receipts                  |
-| `GET /api/me/follows`                                               | Signed in    | IDs of the solicitations you follow                               |
-| `PUT` / `DELETE /api/solicitations/:id/follow`                      | Signed in    | Follow or unfollow                                                |
-| `GET` / `POST /api/agency/solicitations`                            | Buyer, admin | Your agency's solicitations; create a draft                       |
-| `POST /api/agency/solicitations/:id/publish`                        | Buyer, admin | Publish a draft to the public board (audited)                     |
+| Endpoint                                                                  | Access       | Returns                                                           |
+| :------------------------------------------------------------------------ | :----------- | :---------------------------------------------------------------- |
+| `GET /api/solicitations?q=&status=&type=&department=&code=&sort=`         | Public       | Filtered list plus facet counts                                   |
+| `GET /api/solicitations/:id`                                              | Public       | Full detail: scope, timeline, documents, addenda, Q&A, tabulation |
+| `GET /api/stats` · `/api/activity` · `/api/commodity-codes`               | Public       | Board totals, public activity feed, code list                     |
+| `GET /api/auth/me` · `POST /api/auth/login` · `register` · `logout`       | Public       | Session user; sign in, vendor sign-up, sign out                   |
+| `POST /api/solicitations/:id/documents/:documentId/access`                | Vendor       | Records the vendor as a plan holder (audited)                     |
+| `GET /api/vendor/portal`                                                  | Vendor       | Profile, commodity-code matches and bid receipts                  |
+| `GET /api/me/follows`                                                     | Signed in    | IDs of the solicitations you follow                               |
+| `PUT` / `DELETE /api/solicitations/:id/follow`                            | Signed in    | Follow or unfollow                                                |
+| `GET` / `POST /api/agency/solicitations`                                  | Buyer, admin | Your agency's solicitations; create a draft                       |
+| `POST /api/agency/solicitations/:id/publish`                              | Buyer, admin | Publish a draft to the public board (audited)                     |
+| `GET /api/solicitations/:id/bid`                                          | Vendor       | Your sealed bid: status, receipt, file fingerprints               |
+| `POST /api/solicitations/:id/bid/files`                                   | Vendor       | Seal one file: raw body plus `X-File-Name` and `X-Content-SHA256` |
+| `DELETE /api/solicitations/:id/bid/files/:fileId` · `POST …/bid/withdraw` | Vendor       | Remove a file or withdraw, before the deadline only               |
+| `GET /api/agency/solicitations/:id/bids`                                  | Buyer, admin | Sealed count before the opening; bids and files after it          |
+| `POST /api/agency/solicitations/:id/open`                                 | Buyer, admin | The official bid opening: once, after the deadline, public record |
+| `GET /api/agency/bids/:submissionId/files/:fileId`                        | Buyer, admin | Decrypts and streams one opened file (audited)                    |
+| `PUT /api/agency/solicitations/:id/tabulation`                            | Buyer, admin | Save bid amounts and responsiveness; publish the public bid tab   |
+| `GET /api/time`                                                           | Public       | Server time, for countdown clock sync                             |
 
 Non-GET requests must come from `WEB_ORIGIN`, and sign-in and registration have their own stricter rate limit.
+
+**How sealing works.** Each file is streamed through the API, hashed and encrypted with AES-256-GCM under a fresh data key; only ciphertext reaches storage. The data key is wrapped by `BID_ENCRYPTION_KEY` and stored with the file's record, and both layers are bound to the object's key, so a file can't be swapped between bids. A single altered byte fails decryption. Files are decrypted only after the official opening, and every download is logged.
 
 <br/>
 
@@ -198,12 +211,14 @@ Non-GET requests must come from `WEB_ORIGIN`, and sign-in and registration have 
 
 ## Roadmap
 
-Honest status: **accounts, roles, the database and the audit trail are real; sealed bids are next.** Sealing a bid in the vendor portal is still browser-only, and document downloads record plan holders but don't serve files yet.
+Honest status: **accounts, roles, sealed bids, the bid opening and the audit trail are real.** Award decisions are next, and solicitation documents record plan holders but don't serve files yet (seeded documents have no stored files).
 
 - [x] **Phase 1:** workspaces, Docker stack, normalized Prisma schema
 - [x] **Phase 3 preview:** public bid board, solicitation detail, buyer dashboard, vendor portal, command palette, theming
 - [x] **Phase 2 foundation:** Prisma migrations and seed, Postgres-backed API, auth with server sessions, RBAC, rate limiting, append-only audit log, API test suite
-- [ ] **Sealed-bid engine:** server-enforced cutoffs, S3 signed uploads, locked downloads until an audited official opening
+- [x] **Sealed-bid engine:** encrypted uploads to S3-compatible storage, server-enforced cutoffs, an audited one-time official opening, decrypting downloads, and published bid tabs
+- [ ] **Award:** notice of intent, award amount and winning vendor, solicitation moves to Awarded
+- [ ] **Document storage:** buyer uploads for solicitation documents and addenda, served to plan holders
 - [ ] **Alerts:** BullMQ commodity-code matching, with instant and daily-digest email
 - [ ] **Buyer authoring:** commodity codes, documents, addenda and Q&A answers from the workspace
 

@@ -5,6 +5,7 @@ import { ToastProvider } from "./components/ui";
 import { navigate, useHotkey, useRoute, useTheme } from "./lib/hooks";
 import { signOut, useSession } from "./lib/session";
 import { useToast } from "./lib/toast";
+import { BidOpeningPage } from "./pages/BidOpeningPage";
 import { BoardPage } from "./pages/BoardPage";
 import { BuyerPage } from "./pages/BuyerPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -29,13 +30,17 @@ export function App() {
   );
 
   useEffect(() => {
-    if (route.path.startsWith("/s/")) window.scrollTo({ top: 0 });
+    if (route.path.startsWith("/s/") || route.path.startsWith("/buyer/s/"))
+      window.scrollTo({ top: 0 });
   }, [route.path]);
 
   const solicitationId = route.path.startsWith("/s/")
     ? decodeURIComponent(route.path.slice(3))
     : null;
-  const section = solicitationId ? "/" : route.path;
+  const openingId = route.path.startsWith("/buyer/s/")
+    ? decodeURIComponent(route.path.slice("/buyer/s/".length))
+    : null;
+  const section = solicitationId ? "/" : openingId ? "/buyer" : route.path;
 
   return (
     <ToastProvider>
@@ -101,6 +106,8 @@ export function App() {
       <main id="content">
         {solicitationId ? (
           <SolicitationPage id={solicitationId} />
+        ) : openingId ? (
+          <BidOpeningPage id={openingId} />
         ) : route.path === "/buyer" ? (
           <BuyerPage />
         ) : route.path === "/login" ? (
